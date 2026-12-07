@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
-import '../models/channel.dart';
 import '../models/post.dart';
 import '../services/post_service.dart';
 

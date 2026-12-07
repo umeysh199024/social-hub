@@ -1,7 +1,6 @@
 functions/node_modules/
 build/
 .dart_tool/
-lib/firebase_options.dart
 android/app/google-services.json
 .firebase/
 functions/.env

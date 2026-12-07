@@ -148,6 +148,10 @@ enum Channel {
   final String hint;
   final List<CredentialField> fields;
 
+  /// Platforms the app publishes to automatically. Google Business is posted
+  /// by hand for now (Google declined API access), via the "Post to Google" button.
+  static List<Channel> get auto => values.where((c) => c != Channel.google).toList();
+
   static Channel? fromName(String name) {
     for (final c in Channel.values) {
       if (c.name == name) return c;

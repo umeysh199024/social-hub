@@ -103,13 +103,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ],
                 ),
                 SectionHeader('Your channels',
-                    trailing: TextButton(onPressed: widget.onOpenSettings, child: Text('${connected.length}/${Channel.values.length} · Manage'))),
+                    trailing: TextButton(onPressed: widget.onOpenSettings, child: Text('${connected.length}/${Channel.auto.length} · Manage'))),
                 SizedBox(
                   height: 82,
                   child: ListView(
                     scrollDirection: Axis.horizontal,
                     children: [
-                      for (final c in Channel.values)
+                      for (final c in Channel.auto)
                         Padding(
                           padding: const EdgeInsets.only(right: 14),
                           child: GestureDetector(

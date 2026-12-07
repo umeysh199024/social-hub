@@ -41,6 +41,9 @@ jobs:
           MANIFEST=android/app/src/main/AndroidManifest.xml
           grep -q 'android.permission.INTERNET' $MANIFEST || \
             sed -i '0,/<application/s//<uses-permission android:name="android.permission.INTERNET"\/>\n    <application/' $MANIFEST
+          # Let the app open web links (Android 11+).
+          grep -q 'android.intent.action.VIEW' $MANIFEST || \
+            sed -i 's#<queries>#<queries>\n        <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="https" /></intent>#' $MANIFEST
           # App name on the phone.
           sed -i 's/android:label="[^"]*"/android:label="Social Hub"/' $MANIFEST
           rm -f test/widget_test.dart

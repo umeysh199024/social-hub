@@ -373,7 +373,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
             crossAxisSpacing: 6,
             childAspectRatio: .82,
             children: [
-              for (final c in Channel.values)
+              for (final c in Channel.auto)
                 _PlatformTile(
                   channel: c,
                   selected: _selected.contains(c),
@@ -390,7 +390,7 @@ class _ComposeScreenState extends State<ComposeScreen> {
                 ),
             ],
           ),
-          if (connected.length < Channel.values.length) ...[
+          if (connected.length < Channel.auto.length) ...[
             const SizedBox(height: 10),
             const Row(
               children: [

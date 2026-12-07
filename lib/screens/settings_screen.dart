@@ -32,10 +32,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-              child: Text('Platforms (${connected.length - 1} of ${Channel.values.length - 1} connected)',
+              child: Text('Platforms (${connected.length - 1} of ${Channel.auto.length - 1} connected)',
                   style: theme.textTheme.titleSmall),
             ),
-            for (final c in Channel.values.where((c) => c != Channel.website))
+            for (final c in Channel.auto.where((c) => c != Channel.website))
               ListTile(
                 leading: Icon(c.icon),
                 title: Text(c.label),

@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../models/post.dart';
 import '../services/post_service.dart';
+import '../models/channel.dart';
 import '../theme.dart';
+import '../widgets/platform_preview.dart';
 import '../widgets/ui.dart';
 
 enum _Filter { all, scheduled, live, attention }
@@ -218,6 +221,31 @@ class _PostDetailSheet extends StatelessWidget {
     }
   }
 
+  /// Google declined API access, so: copy the text, open Google, the user pastes.
+  Future<void> _postToGoogle(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final blogUrl = post.results[Channel.website]?.url;
+    final link = (post.link != null && post.link!.isNotEmpty) ? post.link : blogUrl;
+    var text = previewTextFor(channel: Channel.google, text: post.text, keywords: post.keywords);
+    if (link != null && link.isNotEmpty) text = '$text\n\n$link';
+    await Clipboard.setData(ClipboardData(text: text));
+    var name = 'Virtual Film Production';
+    try {
+      final site = await PostService.instance.loadSite();
+      final n = (site['siteName'] as String?) ?? '';
+      if (n.isNotEmpty) name = n;
+    } catch (_) {}
+    messenger.showSnackBar(const SnackBar(
+      duration: Duration(seconds: 6),
+      content: Text('Text copied. On Google, tap "Add update", paste, add the photo and post.'),
+    ));
+    final ok = await launchUrl(
+      Uri.parse('https://www.google.com/search?q=${Uri.encodeComponent(name)}'),
+      mode: LaunchMode.externalApplication,
+    );
+    if (!ok) messenger.showSnackBar(const SnackBar(content: Text('Could not open Google. The text is copied.')));
+  }
+
   @override
   Widget build(BuildContext context) {
     final svc = PostService.instance;
@@ -288,6 +316,12 @@ class _PostDetailSheet extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 18),
+            OutlinedButton.icon(
+              onPressed: () => _postToGoogle(context),
+              icon: Icon(Channel.google.icon, color: Channel.google.color),
+              label: const Text('Post to Google (copy & open)'),
+            ),
+            const SizedBox(height: 10),
             if (canRetry)
               GradientButton(
                 icon: Icons.refresh,

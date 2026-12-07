@@ -126,7 +126,11 @@ async function facebook(post) {
       "Facebook",
       `${GRAPH}/${c.pageId}?fields=access_token&access_token=${encodeURIComponent(c.pageToken)}`,
     );
-    if (p.access_token) pageToken = p.access_token;
+    if (p.access_token && p.access_token !== c.pageToken) {
+      pageToken = p.access_token;
+      // A Page token made from a long-lived user token never expires: keep it.
+      await saveCreds("facebook", { pageToken });
+    }
   } catch (e) {
     console.warn("Could not look up the Page token:", e.message);
   }

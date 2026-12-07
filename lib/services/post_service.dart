@@ -104,8 +104,8 @@ class PostService {
   // ---------- Website / SEO settings ----------
 
   Future<Map<String, dynamic>> loadSite() async =>
-      (await _db.doc('site/settings').get()).data() ?? <String, dynamic>{};
+      (await _db.doc('hub/site_settings').get()).data() ?? <String, dynamic>{};
 
   Future<void> saveSite(Map<String, String> values) =>
-      _db.doc('site/settings').set(values, SetOptions(merge: true));
+      _db.doc('hub/site_settings').set(values, SetOptions(merge: true));
 }

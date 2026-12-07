@@ -9,7 +9,6 @@ on:
     paths:
       - 'functions/**'
       - 'firebase.json'
-      - 'website/public/**'
       - '.github/workflows/deploy-backend.yml'
   workflow_dispatch:
 
@@ -38,6 +37,6 @@ jobs:
           printf '%s' "$SA" > "$GOOGLE_APPLICATION_CREDENTIALS"
           npx --yes firebase-tools@14 deploy \
             --project virtualfilmproduction-8d25c \
-            --only functions,hosting \
+            --only functions \
             --non-interactive --force
           rm -f "$GOOGLE_APPLICATION_CREDENTIALS"

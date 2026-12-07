@@ -92,7 +92,7 @@ function withLink(text, link) {
 // ---------- Website blog ----------
 
 async function website(post) {
-  const site = (await db().doc("site/settings").get()).data() || {};
+  const site = (await db().doc("hub/site_settings").get()).data() || {};
   const body = ((post.customTexts || {}).website || post.text || "").trim();
   const title = (post.title || body.split("\n")[0] || "Update").trim().slice(0, 120);
   const slug = `${slugify(title)}-${post.id.slice(0, 6).toLowerCase()}`;

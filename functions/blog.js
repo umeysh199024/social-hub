@@ -109,7 +109,7 @@ ${body}
 }
 
 async function loadSite() {
-  const site = (await db().doc("site/settings").get()).data() || {};
+  const site = (await db().doc("hub/site_settings").get()).data() || {};
   return { site, base: (site.baseUrl || "").replace(/\/+$/, "") };
 }
 

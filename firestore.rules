@@ -24,7 +24,7 @@ service cloud.firestore {
       allow read, write: if isTeam();
     }
 
-    match /site/{doc} {
+    match /hub/{doc} {
       allow read, write: if isTeam();
     }
 

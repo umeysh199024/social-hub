@@ -37,6 +37,6 @@ jobs:
           printf '%s' "$SA" > "$GOOGLE_APPLICATION_CREDENTIALS"
           npx --yes firebase-tools@14 deploy \
             --project virtualfilmproduction-8d25c \
-            --only functions \
+            --only functions:socialhub \
             --non-interactive --force
           rm -f "$GOOGLE_APPLICATION_CREDENTIALS"

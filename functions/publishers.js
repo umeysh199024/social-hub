@@ -118,6 +118,19 @@ async function website(post) {
 
 async function facebook(post) {
   const c = await creds("facebook", ["pageId", "pageToken"]);
+  // Posting needs a *Page* token. If a personal (user) token was pasted, swap it
+  // for the Page's own token; with a Page token this simply returns it again.
+  let pageToken = c.pageToken;
+  try {
+    const { body: p } = await http(
+      "Facebook",
+      `${GRAPH}/${c.pageId}?fields=access_token&access_token=${encodeURIComponent(c.pageToken)}`,
+    );
+    if (p.access_token) pageToken = p.access_token;
+  } catch (e) {
+    console.warn("Could not look up the Page token:", e.message);
+  }
+  c.pageToken = pageToken;
   const message = buildText(post, "facebook");
   if (post.imageUrl) {
     const { body } = await http("Facebook", `${GRAPH}/${c.pageId}/photos`, {

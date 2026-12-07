@@ -1,0 +1,7 @@
+Copy your existing website (index.html, images, css...) into this folder.
+
+When you run `firebase deploy`, Firebase Hosting serves these files at your domain,
+and /blog is served automatically by the app's backend. Your articles then live on
+your own domain (yourdomain.com/blog/...), which is best for Google.
+
+Delete this file afterwards.

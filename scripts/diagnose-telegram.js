@@ -36,6 +36,20 @@ const log = (...a) => console.log(a.map(String).join(" ").split(secret || "\u000
   log("token belongs to:", me.ok ? "@" + me.result.username : "ERROR " + me.description);
   const chat = await get("getChat", `?chat_id=${encodeURIComponent(String(c.chatId).trim())}`);
   log("channel lookup:", chat.ok ? `${chat.result.type} @${chat.result.username} "${chat.result.title}"` : "ERROR " + chat.description);
+  const up = await get("getUpdates", `?allowed_updates=${encodeURIComponent(JSON.stringify(["my_chat_member", "channel_post", "message"]))}`);
+  if (!up.ok) log("updates: ERROR", up.description);
+  else {
+    const seen = new Map();
+    for (const u of up.result) {
+      const x = u.my_chat_member || u.channel_post || u.message;
+      if (!x || !x.chat) continue;
+      const ch = x.chat;
+      const status = u.my_chat_member ? u.my_chat_member.new_chat_member.status : "message";
+      seen.set(ch.id, `${ch.type} id=${ch.id} title="${ch.title || ch.first_name || ""}" username=${ch.username ? "@" + ch.username : "(none)"} last=${status}`);
+    }
+    log("chats the bot has seen:", seen.size);
+    for (const v of seen.values()) log("  chat:", v);
+  }
   if (me.ok && !chat.ok) {
     const m2 = await get("getChatMember", `?chat_id=${encodeURIComponent(String(c.chatId).trim())}&user_id=${me.result.id}`);
     log("bot in channel (by name):", m2.ok ? `${m2.result.status}, can_post_messages=${m2.result.can_post_messages}` : "ERROR " + m2.description);

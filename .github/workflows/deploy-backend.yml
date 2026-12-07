@@ -1,0 +1,43 @@
+# Deploys the posting backend (Cloud Functions) and the blog hosting to Firebase.
+# Runs when backend files change, or from the Actions tab → Deploy backend → Run workflow.
+# Needs the repository secret FIREBASE_SERVICE_ACCOUNT (see README).
+name: Deploy backend
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'functions/**'
+      - 'firebase.json'
+      - 'website/public/**'
+      - '.github/workflows/deploy-backend.yml'
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install backend packages
+        run: npm ci --prefix functions
+
+      - name: Deploy to Firebase
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$SA" ]; then
+            echo "::error::Add the FIREBASE_SERVICE_ACCOUNT secret first (repository Settings → Secrets and variables → Actions)."
+            exit 1
+          fi
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          printf '%s' "$SA" > "$GOOGLE_APPLICATION_CREDENTIALS"
+          npx --yes firebase-tools@14 deploy \
+            --project virtualfilmproduction-8d25c \
+            --only functions,hosting \
+            --non-interactive --force
+          rm -f "$GOOGLE_APPLICATION_CREDENTIALS"

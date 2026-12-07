@@ -1,0 +1,21 @@
+# Manual check of platform connections. Prints no secrets.
+name: Diagnose
+on: workflow_dispatch
+jobs:
+  telegram:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --prefix functions
+      - name: Check Telegram
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          NODE_PATH: functions/node_modules
+        run: |
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          printf '%s' "$SA" > "$GOOGLE_APPLICATION_CREDENTIALS"
+          node scripts/diagnose-telegram.js
+          rm -f "$GOOGLE_APPLICATION_CREDENTIALS"

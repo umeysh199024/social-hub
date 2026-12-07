@@ -1,7 +1,8 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import '../widgets/ui.dart';
 import 'compose_screen.dart';
+import 'dashboard_screen.dart';
 import 'posts_screen.dart';
 import 'settings_screen.dart';
 
@@ -14,36 +15,44 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _index = 0;
-  static const _titles = ['New post', 'Posts', 'Settings'];
+  static const _titles = ['Studio', 'Posts', 'Settings'];
+
+  Future<void> _openCompose() async {
+    final posted = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(fullscreenDialog: true, builder: (_) => const ComposeScreen()),
+    );
+    if (posted == true && mounted) setState(() => _index = 1);
+  }
+
+  void _go(int i) => setState(() => _index = i);
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text(_titles[_index]),
-        actions: [
-          IconButton(
-            tooltip: 'Sign out',
-            icon: const Icon(Icons.logout),
-            onPressed: () => FirebaseAuth.instance.signOut(),
-          ),
-        ],
+      appBar: _index == 0 ? null : AppBar(title: Text(_titles[_index])),
+      body: SafeArea(
+        bottom: false,
+        child: IndexedStack(
+          index: _index,
+          children: [
+            DashboardScreen(
+              onCreate: _openCompose,
+              onOpenPosts: () => _go(1),
+              onOpenSettings: () => _go(2),
+            ),
+            const PostsScreen(),
+            const SettingsScreen(),
+          ],
+        ),
       ),
-      body: IndexedStack(
-        index: _index,
-        children: [
-          ComposeScreen(onPosted: () => setState(() => _index = 1)),
-          const PostsScreen(),
-          const SettingsScreen(),
-        ],
-      ),
+      floatingActionButton: _index == 2 ? null : CreateFab(onPressed: _openCompose),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
-        onDestinationSelected: (i) => setState(() => _index = i),
+        onDestinationSelected: _go,
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.edit_outlined), selectedIcon: Icon(Icons.edit), label: 'New post'),
-          NavigationDestination(icon: Icon(Icons.list_alt_outlined), selectedIcon: Icon(Icons.list_alt), label: 'Posts'),
-          NavigationDestination(icon: Icon(Icons.settings_outlined), selectedIcon: Icon(Icons.settings), label: 'Settings'),
+          NavigationDestination(icon: Icon(Icons.dashboard_outlined), selectedIcon: Icon(Icons.dashboard_rounded), label: 'Studio'),
+          NavigationDestination(icon: Icon(Icons.grid_view_outlined), selectedIcon: Icon(Icons.grid_view_rounded), label: 'Posts'),
+          NavigationDestination(icon: Icon(Icons.tune_outlined), selectedIcon: Icon(Icons.tune_rounded), label: 'Settings'),
         ],
       ),
     );

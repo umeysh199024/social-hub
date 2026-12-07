@@ -4,6 +4,10 @@ import 'package:intl/intl.dart';
 
 import '../models/post.dart';
 import '../services/post_service.dart';
+import '../theme.dart';
+import '../widgets/ui.dart';
+
+enum _Filter { all, scheduled, live, attention }
 
 class PostsScreen extends StatefulWidget {
   const PostsScreen({super.key});
@@ -14,6 +18,14 @@ class PostsScreen extends StatefulWidget {
 
 class _PostsScreenState extends State<PostsScreen> {
   late final Stream<List<Post>> _stream = PostService.instance.watchPosts();
+  _Filter _filter = _Filter.all;
+
+  bool _matches(Post p) => switch (_filter) {
+        _Filter.all => true,
+        _Filter.scheduled => p.status == 'scheduled' || p.status == 'publishing',
+        _Filter.live => p.status == 'published',
+        _Filter.attention => p.status == 'failed' || p.status == 'partial',
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -21,118 +33,174 @@ class _PostsScreenState extends State<PostsScreen> {
       stream: _stream,
       builder: (context, snap) {
         if (snap.hasError) {
-          return Center(child: Padding(padding: const EdgeInsets.all(24), child: Text('Could not load posts: ${snap.error}')));
+          return Center(
+            child: Padding(padding: const EdgeInsets.all(24), child: Text('Could not load posts: ${snap.error}')),
+          );
         }
         if (!snap.hasData) return const Center(child: CircularProgressIndicator());
-        final posts = snap.data!;
-        if (posts.isEmpty) {
-          return const Center(child: Text('No posts yet. Write one in the New post tab.'));
+        final all = snap.data!;
+        final posts = all.where(_matches).toList();
+        int count(_Filter f) {
+          final saved = _filter;
+          _filter = f;
+          final n = all.where(_matches).length;
+          _filter = saved;
+          return n;
         }
-        return ListView.separated(
-          padding: const EdgeInsets.all(12),
-          itemCount: posts.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 8),
-          itemBuilder: (context, i) => _PostCard(post: posts[i]),
+
+        final labels = {
+          _Filter.all: 'All',
+          _Filter.scheduled: 'Scheduled',
+          _Filter.live: 'Live',
+          _Filter.attention: 'Needs attention',
+        };
+
+        return Column(
+          children: [
+            SizedBox(
+              height: 52,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                children: [
+                  for (final f in _Filter.values)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text('${labels[f]} · ${count(f)}'),
+                        selected: _filter == f,
+                        showCheckmark: false,
+                        selectedColor: AppColors.ember.withAlpha(60),
+                        onSelected: (_) => setState(() => _filter = f),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: posts.isEmpty
+                  ? const _EmptyState()
+                  : ListView.separated(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 100),
+                      itemCount: posts.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 10),
+                      itemBuilder: (context, i) => PostCard(post: posts[i]),
+                    ),
+            ),
+          ],
         );
       },
     );
   }
 }
 
-Color _resultColor(BuildContext context, ChannelResult? r) {
-  final scheme = Theme.of(context).colorScheme;
-  if (r == null) return scheme.outline;
-  return r.ok ? Colors.green : scheme.error;
-}
-
-class _PostCard extends StatelessWidget {
-  const _PostCard({required this.post});
-  final Post post;
+class _EmptyState extends StatelessWidget {
+  const _EmptyState();
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => showModalBottomSheet<void>(
-          context: context,
-          isScrollControlled: true,
-          showDragHandle: true,
-          builder: (_) => _PostDetailSheet(post: post),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: SizedBox(
-                  width: 56,
-                  height: 56,
-                  child: post.imageUrl != null
-                      ? Image.network(post.imageUrl!, fit: BoxFit.cover)
-                      : ColoredBox(
-                          color: theme.colorScheme.surfaceContainerHighest,
-                          child: const Icon(Icons.notes),
-                        ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      post.title.isNotEmpty ? post.title : post.text,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleSmall,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(DateFormat('d MMM, h:mm a').format(post.scheduledAt), style: theme.textTheme.bodySmall),
-                    const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 6,
-                      children: [
-                        for (final c in post.channels)
-                          Icon(c.icon, size: 16, color: _resultColor(context, post.results[c])),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              StatusChip(status: post.status),
-            ],
-          ),
+    return const Center(
+      child: Padding(
+        padding: EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.movie_filter_outlined, size: 56, color: AppColors.muted),
+            SizedBox(height: 12),
+            Text('Nothing here yet', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            SizedBox(height: 4),
+            Text('Tap Create to make your first post.', style: TextStyle(color: AppColors.muted)),
+          ],
         ),
       ),
     );
   }
 }
 
-class StatusChip extends StatelessWidget {
-  const StatusChip({super.key, required this.status});
-  final String status;
+Color resultColor(ChannelResult? r) => r == null ? AppColors.muted : (r.ok ? AppColors.success : AppColors.danger);
+
+/// Compact post row used on the dashboard and in the posts list.
+class PostCard extends StatelessWidget {
+  const PostCard({super.key, required this.post});
+  final Post post;
 
   @override
   Widget build(BuildContext context) {
-    final (label, color) = switch (status) {
-      'scheduled' => ('Scheduled', Colors.blue),
-      'publishing' => ('Sending…', Colors.amber.shade800),
-      'published' => ('Live', Colors.green),
-      'partial' => ('Partly sent', Colors.orange),
-      'failed' => ('Failed', Theme.of(context).colorScheme.error),
-      _ => (status, Colors.grey),
-    };
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(color: color.withAlpha(36), borderRadius: BorderRadius.circular(20)),
-      child: Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 12)),
+    return Panel(
+      padding: const EdgeInsets.all(12),
+      onTap: () => showPostDetails(context, post),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: SizedBox(
+              width: 68,
+              height: 68,
+              child: post.imageUrl != null
+                  ? Image.network(post.imageUrl!, fit: BoxFit.cover)
+                  : const DecoratedBox(
+                      decoration: BoxDecoration(gradient: AppColors.brandGradient),
+                      child: Icon(Icons.notes_rounded, color: Colors.white),
+                    ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  post.title.isNotEmpty ? post.title : post.text,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w700, height: 1.3),
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    const Icon(Icons.schedule, size: 13, color: AppColors.muted),
+                    const SizedBox(width: 4),
+                    Text(DateFormat('d MMM, h:mm a').format(post.scheduledAt),
+                        style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 4,
+                  runSpacing: 4,
+                  children: [
+                    for (final c in post.channels)
+                      Container(
+                        width: 24,
+                        height: 24,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: AppColors.surfaceHigh,
+                          border: Border.all(color: resultColor(post.results[c]), width: 1.4),
+                        ),
+                        child: Icon(c.icon, size: 13, color: c.color),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          StatusPill(status: post.status),
+        ],
+      ),
     );
   }
+}
+
+void showPostDetails(BuildContext context, Post post) {
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (_) => _PostDetailSheet(post: post),
+  );
 }
 
 class _PostDetailSheet extends StatelessWidget {
@@ -152,76 +220,87 @@ class _PostDetailSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final svc = PostService.instance;
     final canRetry = post.status == 'failed' || post.status == 'partial';
 
     return SafeArea(
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * .85),
+        constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * .88),
         child: ListView(
           shrinkWrap: true,
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
           children: [
             Row(
               children: [
-                Expanded(child: Text(post.title.isNotEmpty ? post.title : 'Post', style: theme.textTheme.titleLarge)),
-                StatusChip(status: post.status),
+                Expanded(
+                  child: Text(post.title.isNotEmpty ? post.title : 'Post',
+                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+                ),
+                StatusPill(status: post.status),
               ],
             ),
             const SizedBox(height: 4),
-            Text(DateFormat('EEE d MMM yyyy, h:mm a').format(post.scheduledAt), style: theme.textTheme.bodySmall),
+            Text(DateFormat('EEEE d MMM yyyy, h:mm a').format(post.scheduledAt),
+                style: const TextStyle(color: AppColors.muted)),
             if (post.imageUrl != null) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: Image.network(post.imageUrl!, height: 180, width: double.infinity, fit: BoxFit.cover),
+                borderRadius: BorderRadius.circular(16),
+                child: AspectRatio(aspectRatio: 16 / 9, child: Image.network(post.imageUrl!, fit: BoxFit.cover)),
               ),
             ],
-            const SizedBox(height: 12),
-            Text(post.text),
-            const SizedBox(height: 16),
-            Text('Platforms', style: theme.textTheme.titleMedium),
-            for (final c in post.channels)
-              Builder(builder: (context) {
-                final r = post.results[c];
-                final subtitle = r == null
-                    ? (post.status == 'scheduled' ? 'Waiting' : 'Sending…')
-                    : r.ok
-                        ? (r.url ?? 'Posted')
-                        : (r.error ?? 'Failed');
-                return ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(c.icon),
-                  title: Text(c.label),
-                  subtitle: Text(subtitle, maxLines: 4, overflow: TextOverflow.ellipsis),
-                  trailing: Icon(
-                    r == null ? Icons.hourglass_empty : (r.ok ? Icons.check_circle : Icons.error),
-                    color: _resultColor(context, r),
-                  ),
-                  onTap: r?.url == null
-                      ? null
-                      : () {
-                          Clipboard.setData(ClipboardData(text: r!.url!));
-                          ScaffoldMessenger.of(context)
-                              .showSnackBar(const SnackBar(content: Text('Link copied')));
-                        },
-                );
-              }),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
+            Text(post.text, style: const TextStyle(height: 1.5)),
+            const SectionHeader('Platforms'),
+            Panel(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Column(
+                children: [
+                  for (final c in post.channels)
+                    Builder(builder: (context) {
+                      final r = post.results[c];
+                      final subtitle = r == null
+                          ? (post.status == 'scheduled' ? 'Waiting' : 'Sending…')
+                          : r.ok
+                              ? (r.url ?? 'Posted')
+                              : (r.error ?? 'Failed');
+                      return ListTile(
+                        leading: ChannelAvatar(channel: c, size: 38),
+                        title: Text(c.label, style: const TextStyle(fontWeight: FontWeight.w600)),
+                        subtitle: Text(subtitle,
+                            maxLines: 4,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12, color: r != null && !r.ok ? AppColors.danger : AppColors.muted)),
+                        trailing: Icon(
+                          r == null ? Icons.hourglass_empty : (r.ok ? Icons.check_circle : Icons.error),
+                          color: resultColor(r),
+                        ),
+                        onTap: r?.url == null
+                            ? null
+                            : () {
+                                Clipboard.setData(ClipboardData(text: r!.url!));
+                                ScaffoldMessenger.of(context)
+                                    .showSnackBar(const SnackBar(content: Text('Link copied')));
+                              },
+                      );
+                    }),
+                ],
+              ),
+            ),
+            const SizedBox(height: 18),
             if (canRetry)
-              FilledButton.icon(
+              GradientButton(
+                icon: Icons.refresh,
+                label: 'Retry failed platforms',
                 onPressed: () => _run(context, () => svc.retry(post), 'Retrying the failed platforms…'),
-                icon: const Icon(Icons.refresh),
-                label: const Text('Retry failed platforms'),
               ),
             if (post.status == 'scheduled') ...[
-              FilledButton.icon(
+              GradientButton(
+                icon: Icons.send_rounded,
+                label: 'Publish now',
                 onPressed: () => _run(context, () => svc.retry(post), 'Publishing now…'),
-                icon: const Icon(Icons.send),
-                label: const Text('Publish now'),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               OutlinedButton.icon(
                 onPressed: () => _run(context, () => svc.delete(post), 'Post cancelled'),
                 icon: const Icon(Icons.delete_outline),
@@ -232,7 +311,8 @@ class _PostDetailSheet extends StatelessWidget {
               const SizedBox(height: 8),
               TextButton(
                 onPressed: () => _run(context, () => svc.delete(post), 'Removed from the list'),
-                child: const Text('Remove from list (stays on the platforms)'),
+                child: const Text('Remove from list (stays on the platforms)',
+                    style: TextStyle(color: AppColors.muted)),
               ),
             ],
           ],
